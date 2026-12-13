@@ -1,32 +1,11 @@
 name: "Paso 3 — Mapa de Procesos (flujo único)"
 
-# Úsalo si tu modelo de ciclo de vida NO tiene procesos en paralelo
-# (secuencial, iterativo, incremental, cascada simple, etc.).
-# Si tu modelo sí tiene ramas en paralelo, usa en su lugar el workflow
-# "mapa-procesos-paralelo.yml".
+# Modelo de ciclo de vida de TextExtract: iterativo e incremental (flujo único
+# con retornos). La definición formal está en la wiki (04c-Modelo-Ciclo-Vida).
+# Este workflow concatena los procesos CLAVE / misionales del Paso 3 en el
+# orden del ciclo de vida y genera docs/mapa-procesos.md.
 #
-# Fíjate el primer proceso (Requisitos) crea el documento Y agrega su propia
-# información en el mismo job (en dos steps independientes), y el
-# último proceso (Testing) agrega su información Y hace el commit/push
-# en el mismo job. Así, cada job que ves en la pestaña Actions es un
-# proceso real del proyecto — no hay jobs de "plumbing" sin información
-# relevante ensuciando la vista del flujo.
-#
-# Cómo usarlo:
-# 1. Reemplaza el contenido de los jobs de ejemplo (requisitos, diseño,
-#    implementacion, testing) por los procesos reales que tu equipo
-#    seleccionó en el Paso 3. Puedes duplicar el bloque de un job tantas
-#    veces como procesos tengas, ajustando el "needs:" para reflejar el
-#    orden real de tu modelo de ciclo de vida.
-# 2. El primer job de la cadena es el único que debe crear el documento
-#    (con el encabezado) además de agregar su proceso, cada cosa en su
-#    propio step; los jobs intermedios solo descargan, agregan y vuelven
-#    a subir el artifact; el último job, además de agregar su proceso,
-#    hace el commit/push.
-# 3. Ve a la pestaña "Actions" -> este workflow -> "Run workflow".
-#    Se dispara SOLO manualmente para no gastar minutos de CI de la
-#    organización.
-# 4. El resultado final queda en docs/mapa-procesos.md.
+# Se dispara SOLO manualmente: Actions -> este workflow -> Run workflow.
 
 on:
   workflow_dispatch:
@@ -35,36 +14,32 @@ permissions:
   contents: write
 
 jobs:
-  # -----------------------------------------------------------------
-  # Primer proceso: crea el documento (con su encabezado) en un step, y
-  # agrega su propia información en otro step, independiente. No tiene
-  # "needs:" porque es la raíz de la cadena.
-  # -----------------------------------------------------------------
-  requisitos:
-    name: "Requisitos"
+  # ---------------- Proceso raíz: crea el documento y agrega su bloque ---------
+  req_interesados:
+    name: "Stakeholder Needs and Requirements Definition (6.4.2)"
     runs-on: ubuntu-latest
     steps:
       - name: Crear documento
         run: |
           mkdir -p docs
           cat <<'EOF' > docs/mapa-procesos.md
-          # Mapa de Procesos y Modelo de Ciclo de Vida
+          # Mapa de Procesos y Modelo de Ciclo de Vida — TextExtract
 
-          > Generado con el workflow de flujo único. La definición formal del
-          > modelo de ciclo de vida (justificación, orden, relación entre
-          > procesos) se documenta en la wiki, página `04c-Modelo-Ciclo-Vida`,
-          > no en este archivo.
+          > Generado con el workflow de flujo único. El modelo de ciclo de vida
+          > (iterativo e incremental), su justificación y su diagrama se
+          > documentan en la wiki, página `04c-Modelo-Ciclo-Vida`.
+          > Los procesos siguen la ISO/IEC/IEEE 12207:2017.
 
           EOF
       - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Requisitos
+          ## Proceso: Stakeholder Needs and Requirements Definition (6.4.2)
 
-          - **Entradas:** Modelo verbal extendido, necesidades de negocio e interesados
-          - **Actividades:** Elicitación, análisis y especificación de requisitos
-          - **Salidas:** Documento de especificación de requisitos
-          - **Recursos:** BABOK v3, entrevistas/supuestos del equipo
+          - **Entradas:** Modelo verbal y su extensión (Paso 1)
+          - **Actividades:** Identificar actores; definir necesidades de negocio y de interesados
+          - **Salidas:** Necesidades documentadas (wiki 02b-02d)
+          - **Recursos:** Analista, marco BABOK v3
 
           EOF
       - name: Subir artifact
@@ -74,14 +49,9 @@ jobs:
           path: docs/mapa-procesos.md
           overwrite: true
 
-  # -----------------------------------------------------------------
-  # Procesos intermedios: descargan el documento, agregan su proceso y
-  # lo vuelven a subir. Copia este bloque por cada proceso intermedio
-  # que necesites.
-  # -----------------------------------------------------------------
-  diseno:
-    name: "Diseño"
-    needs: requisitos
+  req_sistema:
+    name: "System/Software Requirements Definition (6.4.3)"
+    needs: req_interesados
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artifact
@@ -92,12 +62,40 @@ jobs:
       - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Diseño
+          ## Proceso: System/Software Requirements Definition (6.4.3)
 
-          - **Entradas:** Documento de especificación de requisitos
-          - **Actividades:** Definición de módulos, interfaces y decisiones de diseño
-          - **Salidas:** Vista arquitectónica del sistema
-          - **Recursos:** Requisitos funcionales/no funcionales priorizados
+          - **Entradas:** Necesidades de interesados
+          - **Actividades:** Definir requisitos funcionales y no funcionales; definir requisitos de interfaz; validarlos
+          - **Salidas:** 43 requisitos en issues (RF/RNF), wiki 02e
+          - **Recursos:** Analista, formularios de issues de GitHub
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  diseno:
+    name: "Design Definition (6.4.5)"
+    needs: req_sistema
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Design Definition (6.4.5)
+
+          - **Entradas:** Requisitos (RF/RNF)
+          - **Actividades:** Diseñar el pipeline OCR (preprocesamiento, motor, post-corrección), el modelo de datos y el editor
+          - **Salidas:** Documento de arquitectura y diseño
+          - **Recursos:** Arquitecto de software, motor OCR (Tesseract/PaddleOCR u otro)
 
           EOF
       - name: Subir artifact
@@ -108,7 +106,7 @@ jobs:
           overwrite: true
 
   implementacion:
-    name: "Implementación"
+    name: "Implementation (6.4.7)"
     needs: diseno
     runs-on: ubuntu-latest
     steps:
@@ -120,12 +118,12 @@ jobs:
       - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Implementación
+          ## Proceso: Implementation (6.4.7)
 
-          - **Entradas:** Vista arquitectónica del sistema
-          - **Actividades:** Construcción de los módulos definidos en el diseño
-          - **Salidas:** Componentes de software construidos
-          - **Recursos:** Estándares de codificación, entorno de desarrollo
+          - **Entradas:** Diseño
+          - **Actividades:** Codificar los módulos (MOD-01 a MOD-06); pruebas unitarias; integración continua
+          - **Salidas:** Módulos construidos
+          - **Recursos:** Desarrolladores, lenguajes (Python/JS), repositorio GitHub
 
           EOF
       - name: Subir artifact
@@ -135,14 +133,38 @@ jobs:
           path: docs/mapa-procesos.md
           overwrite: true
 
-  # -----------------------------------------------------------------
-  # Último proceso: agrega su propia información Y, en el mismo job,
-  # hace el commit/push del documento final. Cambia el "needs:" para
-  # que apunte a tu ÚLTIMO proceso real.
-  # -----------------------------------------------------------------
-  testing:
-    name: "Testing"
+  verificacion:
+    name: "Verification (6.4.9)"
     needs: implementacion
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Verification (6.4.9)
+
+          - **Entradas:** Productos de trabajo de cada incremento
+          - **Actividades:** Verificar que lo construido cumple los requisitos (incluida precisión >= 95% contra un conjunto de referencia)
+          - **Salidas:** Reportes de verificación, defectos detectados
+          - **Recursos:** Analista de calidad, conjunto de documentos de prueba (ground truth)
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  # ---------------- Último proceso: agrega su bloque y hace commit/push --------
+  validacion:
+    name: "Validation (6.4.11)"
+    needs: verificacion
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -156,15 +178,15 @@ jobs:
       - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Testing
+          ## Proceso: Validation (6.4.11)
 
-          - **Entradas:** Componentes de software construidos
-          - **Actividades:** Diseño y ejecución de pruebas, registro de defectos
-          - **Salidas:** Reporte de pruebas, defectos identificados
-          - **Recursos:** Plan de pruebas, casos de prueba
+          - **Entradas:** Producto en entorno de uso
+          - **Actividades:** Validar con usuarios reales (pruebas de usabilidad SUS >= 70)
+          - **Salidas:** Resultados de validación, puntaje SUS
+          - **Recursos:** Usuarios de prueba, cuestionario SUS
 
           EOF
       - name: Commit y push
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "docs(mapa-procesos): actualizar mapa de procesos (flujo único)"
+          commit_message: "docs(mapa-procesos): generar mapa de procesos de TextExtract (flujo unico)"
